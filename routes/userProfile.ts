@@ -21,6 +21,62 @@ function favicon () {
   return utils.extractFilename(config.get('application.favicon'))
 }
 
+function isSafeCode (code: string): boolean {
+  if (code.includes('\\')) {
+    return false
+  }
+  if (code.includes('.') || code.includes('[') || code.includes(']')) {
+    return false
+  }
+  const dangerousPatterns = [
+    /\bconstructor\b/i,
+    /\bprototype\b/i,
+    /\b__proto__\b/i,
+    /\bprocess\b/i,
+    /\bglobal\b/i,
+    /\bglobalThis\b/i,
+    /\brequire\b/i,
+    /\bFunction\b/i,
+    /\beval\b/i,
+    /\bimport\b/i,
+    /\bmodule\b/i,
+    /\bexports\b/i,
+    /\bBuffer\b/i,
+    /\bReflect\b/i,
+    /\bProxy\b/i,
+    /\bObject\b/i,
+    /\bString\b/i,
+    /\bArray\b/i,
+    /\bSymbol\b/i,
+    /\bRegExp\b/i,
+    /\bexec\b/i,
+    /\bspawn\b/i,
+    /\bsetTimeout\b/i,
+    /\bsetInterval\b/i,
+    /\broot\b/i,
+    /\bwindow\b/i,
+    /\bdocument\b/i,
+    /\bchild_process\b/i,
+    /\bfs\b/i,
+    /\bpath\b/i,
+    /\bos\b/i,
+    /\bPromise\b/i,
+    /\bGeneratorFunction\b/i,
+    /\bAsyncFunction\b/i,
+    /\bthis\b/i,
+    /\barguments\b/i,
+    /\bmainModule\b/i,
+    /\b__dirname\b/i,
+    /\b__filename\b/i
+  ]
+  for (const pattern of dangerousPatterns) {
+    if (pattern.test(code)) {
+      return false
+    }
+  }
+  return true
+}
+
 export function getUserProfile () {
   return async (req: Request, res: Response, next: NextFunction) => {
     let template: string
@@ -58,12 +114,15 @@ export function getUserProfile () {
         if (!code) {
           throw new Error('Username is null')
         }
+        if (!isSafeCode(code)) {
+          throw new Error('Unsafe code execution blocked')
+        }
         username = eval(code) // eslint-disable-line no-eval
       } catch (err) {
-        username = '\\' + username
+        username = '\\\\' + username
       }
     } else {
-      username = '\\' + username
+      username = '\\\\' + username
     }
 
     const themeKey = config.get<string>('application.theme') as keyof typeof themes
